@@ -1,0 +1,24 @@
+[project]
+name = "email-verifier"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "celery>=5.6.3",
+    "dnspython>=2.8.0",
+    "fastapi>=0.135.3",
+    "openpyxl>=3.1.5",
+    "pydantic[email]>=2.12.5",
+    "python-multipart>=0.0.22",
+    "redis>=7.4.0",
+    "ruff>=0.15.9",
+    "uvicorn>=0.43.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.4,<0.10.0"]
+build-backend = "uv_build"
+
+[project.scripts]
+email-verifier = "email_verifier.main:main"

@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Mailcheck — Email Verification</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<style>
+/* ─────────────────────────────────────────────────────────────────
+   TOKENS
+───────────────────────────────────────────────────────────────── */
+:root {
+  --ink:      #0d0d0d;
+  --paper:    #f5f2eb;
+  --cream:    #ede9df;
+  --warm:     #e8e2d5;
+  --border:   #d4cfc4;
+  --muted:    #9a9285;
+  --faint:    #c5bfb4;
+  --amber:    #e8821a;
+  --amber-lt: #f5a64d;
+  --amber-bg: rgba(232,130,26,.08);
+  --green:    #1a7a4a;
+  --green-bg: rgba(26,122,74,.08);
+  --red:      #c0392b;
+  --red-bg:   rgba(192,57,43,.08);
+  --blue:     #1a4d7a;
+  --blue-bg:  rgba(26,77,122,.08);
+  --display:  'Syne', sans-serif;
+  --mono:     'DM Mono', monospace;
+}
+
+*,*::before,*::after { box-sizing:border-box; margin:0; padding:0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--mono);
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* noise texture */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  pointer-events: none; z-index: 9999; opacity: .025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat; background-size: 128px 128px;
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   TOPBAR
+───────────────────────────────────────────────────────────────── */
+.topbar {
+  border-bottom: 1px solid var(--border);
+  background: var(--paper);
+  position: sticky; top: 0; z-index: 100;
+  animation: slideDown .5s ease both;
+}
+.topbar-inner {
+  max-width: 1100px; margin: 0 auto; padding: 0 32px;
+  height: 58px; display: flex; align-items: center; justify-content: space-between;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark {
+  width: 32px; height: 32px; background: var(--ink); border-radius: 6px;
+  display: grid; place-items: center; color: var(--paper);
+  font-family: var(--display); font-weight: 800; font-size: 15px; letter-spacing: -.04em;
+}
+.brand-name { font-family: var(--display); font-weight: 700; font-size: 1.05rem; letter-spacing: -.03em; }
+.brand-name span { color: var(--amber); }
+.topbar-meta { font-size: .68rem; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+
+/* ─────────────────────────────────────────────────────────────────
+   HERO
+───────────────────────────────────────────────────────────────── */
+.hero {
+  background: var(--ink); padding: 64px 32px 56px;
+  text-align: center; position: relative; overflow: hidden;
+}
+.hero::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 80% 60% at 50% 120%, rgba(232,130,26,.18) 0%, transparent 70%);
+}
+.hero::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0;
+  height: 1px; background: linear-gradient(90deg, transparent, var(--amber), transparent); opacity: .4;
+}
+.hero-eyebrow { font-size: .68rem; letter-spacing: .18em; text-transform: uppercase; color: var(--amber); margin-bottom: 18px; animation: fadeUp .5s .1s ease both; }
+.hero-title { font-family: var(--display); font-weight: 800; font-size: clamp(2.2rem, 5vw, 3.4rem); letter-spacing: -.04em; color: #fff; line-height: 1.05; margin-bottom: 14px; animation: fadeUp .5s .15s ease both; }
+.hero-title em { font-style: normal; color: var(--amber); }
+.hero-sub { font-size: .82rem; color: rgba(255,255,255,.45); letter-spacing: .03em; animation: fadeUp .5s .2s ease both; }
+
+/* ─────────────────────────────────────────────────────────────────
+   CONTENT
+───────────────────────────────────────────────────────────────── */
+.content { max-width: 860px; margin: 0 auto; padding: 48px 32px 80px; width: 100%; }
+
+/* ─────────────────────────────────────────────────────────────────
+   TABS
+───────────────────────────────────────────────────────────────── */
+.tabs {
+  display: flex; border-bottom: 1px solid var(--border);
+  margin-bottom: 36px; animation: fadeUp .4s .25s ease both;
+}
+.tab {
+  padding: 12px 0; margin-right: 32px;
+  font-family: var(--display); font-size: .85rem; font-weight: 600;
+  color: var(--muted); background: none; border: none; cursor: pointer;
+  position: relative; transition: color .2s;
+}
+.tab::after {
+  content: ''; position: absolute; bottom: -1px; left: 0; right: 0;
+  height: 2px; background: var(--amber); transform: scaleX(0); transition: transform .2s;
+}
+.tab.active { color: var(--ink); }
+.tab.active::after { transform: scaleX(1); }
+.tab:hover:not(.active) { color: var(--ink); }
+
+/* ─────────────────────────────────────────────────────────────────
+   SINGLE FORM
+───────────────────────────────────────────────────────────────── */
+.verify-form { animation: fadeUp .4s .3s ease both; }
+.field-label {
+  font-size: .68rem; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 8px; display: block;
+}
+.input-group {
+  display: flex; border: 1.5px solid var(--border); border-radius: 10px;
+  overflow: hidden; background: #fff; transition: border-color .2s, box-shadow .2s;
+}
+.input-group:focus-within { border-color: var(--amber); box-shadow: 0 0 0 3px rgba(232,130,26,.12); }
+.input-at {
+  padding: 0 16px; background: var(--cream); border-right: 1.5px solid var(--border);
+  display: flex; align-items: center; font-family: var(--mono); font-size: .9rem; color: var(--muted); flex-shrink: 0;
+}
+.input-group input {
+  flex: 1; padding: 15px 18px; border: none; outline: none;
+  font-family: var(--mono); font-size: .9rem; color: var(--ink); background: transparent;
+}
+.input-group input::placeholder { color: var(--faint); }
+.verify-btn {
+  padding: 0 28px; background: var(--ink); color: var(--paper);
+  font-family: var(--display); font-weight: 700; font-size: .82rem; letter-spacing: .04em;
+  border: none; cursor: pointer; transition: background .2s;
+  display: flex; align-items: center; gap: 8px; flex-shrink: 0; white-space: nowrap;
+}
+.verify-btn:hover { background: #1e1e1e; }
+.verify-btn:disabled { opacity: .5; cursor: not-allowed; }
+.verify-btn.amber { background: var(--amber); color: #fff; }
+.verify-btn.amber:hover { background: var(--amber-lt); }
+
+.spin {
+  width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.3);
+  border-top-color: #fff; border-radius: 50%; animation: spin .6s linear infinite;
+  display: none; flex-shrink: 0;
+}
+.loading .spin { display: block; }
+.loading .btn-label { display: none; }
+
+/* ─────────────────────────────────────────────────────────────────
+   SINGLE RESULT
+───────────────────────────────────────────────────────────────── */
+.result-single { margin-top: 32px; animation: fadeUp .35s ease both; }
+
+.verdict {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 16px; padding: 22px 28px;
+  border-radius: 12px 12px 0 0; border: 1.5px solid var(--border);
+  border-bottom: none; background: #fff;
+}
+.verdict.valid   { border-top: 3px solid var(--green); }
+.verdict.risky   { border-top: 3px solid var(--amber); }
+.verdict.invalid { border-top: 3px solid var(--red);   }
+.verdict.unknown { border-top: 3px solid var(--faint); }
+
+.verdict-left { display: flex; align-items: center; gap: 16px; }
+.verdict-icon {
+  width: 44px; height: 44px; border-radius: 10px;
+  display: grid; place-items: center; font-size: 20px; flex-shrink: 0;
+}
+.verdict-icon.valid   { background: var(--green-bg); }
+.verdict-icon.risky   { background: var(--amber-bg); }
+.verdict-icon.invalid { background: var(--red-bg);   }
+.verdict-icon.unknown { background: var(--blue-bg);  }
+
+.verdict-email { font-family: var(--mono); font-size: .95rem; color: var(--ink); margin-bottom: 3px; }
+.verdict-sub   { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+.status-chip {
+  font-family: var(--display); font-weight: 700; font-size: .72rem;
+  letter-spacing: .1em; text-transform: uppercase; padding: 6px 14px; border-radius: 99px;
+}
+.status-chip.valid   { background: var(--green-bg); color: var(--green); border: 1px solid rgba(26,122,74,.2); }
+.status-chip.risky   { background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(232,130,26,.2); }
+.status-chip.invalid { background: var(--red-bg);   color: var(--red);   border: 1px solid rgba(192,57,43,.2); }
+.status-chip.unknown { background: var(--blue-bg);  color: var(--blue);  border: 1px solid rgba(26,77,122,.2); }
+
+.score-section {
+  padding: 20px 28px; background: var(--cream);
+  border: 1.5px solid var(--border); border-top: none; border-bottom: none;
+}
+.score-row { display: flex; align-items: center; gap: 16px; }
+.score-num {
+  font-family: var(--display); font-weight: 800; font-size: 2.4rem;
+  letter-spacing: -.05em; line-height: 1; min-width: 72px;
+}
+.score-track { flex: 1; height: 8px; background: var(--warm); border-radius: 99px; overflow: hidden; }
+.score-fill  { height: 100%; border-radius: 99px; transition: width 1.2s cubic-bezier(.16,1,.3,1); }
+.score-legend {
+  display: flex; justify-content: space-between;
+  font-size: .63rem; color: var(--faint); letter-spacing: .06em; text-transform: uppercase; margin-top: 6px;
+}
+
+.checks-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 1px; background: var(--border);
+  border: 1.5px solid var(--border); border-top: none; border-bottom: none;
+}
+.check-cell { background: #fff; padding: 16px 18px; display: flex; align-items: flex-start; gap: 10px; }
+.check-bullet {
+  width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 9px; font-weight: 700; flex-shrink: 0; margin-top: 1px;
+}
+.check-bullet.pass    { background: var(--green-bg); color: var(--green); }
+.check-bullet.fail    { background: var(--red-bg);   color: var(--red);   }
+.check-bullet.warn    { background: var(--amber-bg); color: var(--amber); }
+.check-bullet.neutral { background: var(--cream);    color: var(--muted); }
+.check-name  { font-size: .67rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 2px; }
+.check-value { font-size: .8rem; color: var(--ink); }
+
+.details-section {
+  background: #fff; border: 1.5px solid var(--border);
+  border-top: none; border-radius: 0 0 12px 12px; overflow: hidden;
+}
+.detail-row {
+  display: flex; align-items: baseline; gap: 12px;
+  padding: 11px 28px; border-bottom: 1px solid var(--cream); font-size: .78rem;
+}
+.detail-row:last-child { border-bottom: none; }
+.dk { color: var(--muted); width: 140px; flex-shrink: 0; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; }
+.dv { color: var(--ink); word-break: break-all; }
+
+/* ─────────────────────────────────────────────────────────────────
+   BULK
+───────────────────────────────────────────────────────────────── */
+.bulk-mode-row {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 20px; flex-wrap: wrap; gap: 12px;
+  animation: fadeUp .4s .3s ease both;
+}
+.bulk-mode-row .field-label { margin: 0; }
+.seg {
+  display: flex; border: 1.5px solid var(--border);
+  border-radius: 8px; overflow: hidden; background: #fff;
+}
+.seg-btn {
+  padding: 8px 20px; font-family: var(--display); font-size: .75rem; font-weight: 600;
+  letter-spacing: .04em; color: var(--muted); background: none; border: none; cursor: pointer; transition: all .15s;
+}
+.seg-btn + .seg-btn { border-left: 1.5px solid var(--border); }
+.seg-btn.active { background: var(--ink); color: var(--paper); }
+
+.bulk-textarea-wrap { animation: fadeUp .4s .35s ease both; }
+textarea {
+  width: 100%; background: #fff; border: 1.5px solid var(--border); border-radius: 10px;
+  padding: 18px 20px; font-family: var(--mono); font-size: .82rem; color: var(--ink);
+  outline: none; resize: vertical; min-height: 140px; line-height: 1.8;
+  transition: border-color .2s, box-shadow .2s;
+}
+textarea:focus { border-color: var(--amber); box-shadow: 0 0 0 3px rgba(232,130,26,.1); }
+
+.bulk-actions { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+.bulk-count   { font-size: .72rem; color: var(--muted); letter-spacing: .04em; }
+
+/* drop zone */
+.drop-zone {
+  border: 1.5px dashed var(--border); border-radius: 12px;
+  padding: 48px 24px; text-align: center; cursor: pointer; background: #fff;
+  position: relative; transition: border-color .2s, background .2s;
+  animation: fadeUp .4s .35s ease both;
+}
+.drop-zone:hover, .drop-zone.over { border-color: var(--amber); background: var(--amber-bg); }
+.drop-zone input[type=file] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+}
+.drop-icon-wrap {
+  width: 54px; height: 54px; background: var(--cream); border: 1.5px solid var(--border);
+  border-radius: 14px; display: grid; place-items: center; margin: 0 auto 16px;
+  font-size: 22px; transition: background .2s, border-color .2s;
+}
+.drop-zone:hover .drop-icon-wrap, .drop-zone.over .drop-icon-wrap {
+  background: var(--amber-bg); border-color: rgba(232,130,26,.3);
+}
+.drop-title { font-family: var(--display); font-size: .95rem; font-weight: 700; color: var(--ink); margin-bottom: 6px; letter-spacing: -.01em; }
+.drop-sub { font-size: .72rem; color: var(--muted); line-height: 1.6; }
+.drop-sub code {
+  font-family: var(--mono); background: var(--cream); padding: 1px 6px;
+  border-radius: 4px; color: var(--amber); border: 1px solid var(--border);
+}
+.drop-zone.has-file { border-color: var(--amber); border-style: solid; background: rgba(232,130,26,.04); }
+.file-sel-info { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.file-ext-badge {
+  width: 40px; height: 40px; background: var(--amber-bg); border: 1.5px solid rgba(232,130,26,.25);
+  border-radius: 10px; display: grid; place-items: center;
+  font-family: var(--display); font-weight: 800; font-size: .62rem; letter-spacing: .05em; color: var(--amber);
+}
+.file-meta-name { font-size: .88rem; color: var(--ink); }
+.file-meta-size { font-size: .7rem; color: var(--muted); }
+.file-clear-btn {
+  background: none; border: none; color: var(--muted); font-size: 1rem; cursor: pointer;
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  transition: background .15s, color .15s;
+}
+.file-clear-btn:hover { background: var(--cream); color: var(--red); }
+
+
+/* ─────────────────────────────────────────────────────────────────
+   BULK RESULTS
+───────────────────────────────────────────────────────────────── */
+.result-bulk { margin-top: 36px; animation: fadeUp .35s ease both; }
+
+.stats-row {
+  display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 20px;
+}
+.stat-card {
+  background: #fff; border: 1.5px solid var(--border);
+  border-radius: 10px; padding: 16px 18px; position: relative; overflow: hidden;
+}
+.stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+.stat-card.valid::before   { background: var(--green); }
+.stat-card.risky::before   { background: var(--amber); }
+.stat-card.invalid::before { background: var(--red);   }
+.stat-card.unknown::before { background: var(--faint); }
+.stat-num { font-family: var(--display); font-weight: 800; font-size: 2rem; letter-spacing: -.05em; line-height: 1; margin-bottom: 4px; }
+.stat-card.valid   .stat-num { color: var(--green); }
+.stat-card.risky   .stat-num { color: var(--amber); }
+.stat-card.invalid .stat-num { color: var(--red);   }
+.stat-card.unknown .stat-num { color: var(--muted); }
+.stat-label { font-size: .65rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+
+.bulk-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 10px; margin-bottom: 12px;
+}
+.bulk-info-text { font-size: .74rem; color: var(--muted); }
+.bulk-info-text strong { color: var(--ink); }
+
+.dl-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 18px; border: 1.5px solid var(--border); border-radius: 8px;
+  background: #fff; font-family: var(--display); font-size: .72rem; font-weight: 600;
+  letter-spacing: .04em; color: var(--ink); cursor: pointer; transition: border-color .2s, background .2s;
+}
+.dl-btn:hover { border-color: var(--amber); background: var(--amber-bg); }
+
+.table-wrap { border: 1.5px solid var(--border); border-radius: 12px; overflow: hidden; background: #fff; }
+.result-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.result-table thead tr { background: var(--cream); border-bottom: 1.5px solid var(--border); }
+.result-table th {
+  padding: 11px 16px; text-align: left; font-family: var(--display);
+  font-size: .65rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+}
+.result-table td { padding: 12px 16px; border-bottom: 1px solid var(--cream); vertical-align: middle; }
+.result-table tr:last-child td { border-bottom: none; }
+.result-table tbody tr:hover td { background: rgba(232,130,26,.025); }
+
+.tbl-email { font-family: var(--mono); color: var(--ink); }
+.tbl-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+.tbl-dot.valid   { background: var(--green); }
+.tbl-dot.risky   { background: var(--amber); }
+.tbl-dot.invalid { background: var(--red);   }
+.tbl-dot.unknown { background: var(--faint); }
+.tbl-score { font-family: var(--display); font-weight: 700; font-size: .88rem; }
+.tbl-tag {
+  display: inline-block; padding: 3px 9px; border-radius: 5px;
+  font-size: .66rem; letter-spacing: .05em; font-family: var(--mono);
+  background: var(--cream); color: var(--muted); border: 1px solid var(--border);
+}
+.tbl-mx { font-family: var(--mono); font-size: .72rem; color: var(--muted); }
+
+/* ─────────────────────────────────────────────────────────────────
+   ERROR / FOOTER / UTILS
+───────────────────────────────────────────────────────────────── */
+.error-msg {
+  margin-top: 16px; padding: 14px 18px;
+  border: 1.5px solid rgba(192,57,43,.25); border-radius: 10px;
+  background: var(--red-bg); font-size: .78rem; color: var(--red);
+  animation: fadeUp .3s ease both;
+}
+.footer {
+  border-top: 1px solid var(--border); padding: 24px 32px;
+  text-align: center; font-size: .68rem; color: var(--faint); letter-spacing: .05em;
+}
+.footer a { color: var(--amber); text-decoration: none; }
+.hidden { display: none !important; }
+
+@keyframes fadeUp    { from { opacity:0; transform: translateY(14px); } to { opacity:1; transform:translateY(0); } }
+@keyframes slideDown { from { opacity:0; transform: translateY(-10px);} to { opacity:1; transform:translateY(0); } }
+@keyframes spin      { to { transform: rotate(360deg); } }
+
+@media (max-width: 640px) {
+  .topbar-inner, .content, .hero { padding-left: 20px; padding-right: 20px; }
+  .hero { padding-top: 40px; padding-bottom: 36px; }
+  .stats-row { grid-template-columns: repeat(2,1fr); }
+  .checks-grid { grid-template-columns: repeat(2,1fr); }
+  .verify-btn { padding: 0 16px; font-size: .75rem; }
+  .verdict, .score-section { padding: 16px 18px; }
+  .detail-row { padding: 10px 18px; }
+  .dk { width: 110px; }
+}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">M</div>
+      <span class="brand-name">Mail<span>check</span></span>
+    </div>
+    <span class="topbar-meta">Email Verification API</span>
+  </div>
+</header>
+
+<!-- HERO -->
+<div class="hero">
+  <p class="hero-eyebrow">Deliverability Intelligence</p>
+  <h1 class="hero-title">Verify any<br/><em>email address</em></h1>
+  <p class="hero-sub">MX lookup · SMTP probe · Disposable detection · Confidence score</p>
+</div>
+
+<!-- CONTENT -->
+<main>
+<div class="content">
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" id="tabSingle" onclick="switchTab('single')">Single Check</button>
+    <button class="tab"        id="tabBulk"   onclick="switchTab('bulk')">Bulk Verify</button>
+  </div>
+
+  <!-- ══ SINGLE ══ -->
+  <div id="panelSingle">
+    <div class="verify-form">
+      <label class="field-label" for="singleInput">Email address</label>
+      <div class="input-group">
+        <span class="input-at">@</span>
+        <input id="singleInput" type="text" placeholder="user@company.com"
+               onkeydown="if(event.key==='Enter') verifySingle()"/>
+        <button class="verify-btn" id="singleBtn" onclick="verifySingle()">
+          <div class="spin"></div>
+          <span class="btn-label">Verify →</span>
+        </button>
+      </div>
+    </div>
+    <div id="singleError" class="error-msg hidden"></div>
+    <div id="singleResult" class="hidden"></div>
+  </div>
+
+  <!-- ══ BULK ══ -->
+  <div id="panelBulk" class="hidden">
+
+    <div class="bulk-mode-row">
+      <span class="field-label">Input method</span>
+      <div class="seg">
+        <button class="seg-btn active" id="modeText" onclick="setBulkMode('text')">Paste text</button>
+        <button class="seg-btn"        id="modeFile" onclick="setBulkMode('file')">Upload file</button>
+      </div>
+    </div>
+
+    <!-- text -->
+    <div id="bulkTextWrap" class="bulk-textarea-wrap">
+      <label class="field-label">Emails — one per line</label>
+      <textarea id="bulkTextarea" placeholder="user@example.com&#10;hello@domain.org&#10;test@company.io"></textarea>
+      <div class="bulk-actions">
+        <button class="verify-btn amber" id="bulkTextBtn" onclick="verifyText()">
+          <div class="spin"></div>
+          <span class="btn-label">Verify all →</span>
+        </button>
+        <span class="bulk-count" id="textCount"></span>
+      </div>
+    </div>
+
+    <!-- file -->
+    <div id="bulkFileWrap" class="hidden">
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <input type="file" id="fileInput" accept=".csv,.xlsx,.xls"
+               onchange="onFile(this.files[0])" onclick="event.stopPropagation()"/>
+        <div class="drop-icon-wrap">📂</div>
+        <p class="drop-title">Drop your file here</p>
+        <p class="drop-sub">
+          Accepts <code>.csv</code> and <code>.xlsx</code> &nbsp;·&nbsp;
+          Requires an <code>email</code> column &nbsp;·&nbsp; Max 500 rows
+        </p>
+      </div>
+      <div class="bulk-actions" style="margin-top:16px;">
+        <button class="verify-btn amber" id="bulkFileBtn" onclick="verifyFile()" disabled>
+          <div class="spin"></div>
+          <span class="btn-label">Verify file →</span>
+        </button>
+        <span class="bulk-count" id="fileCount"></span>
+      </div>
+    </div>
+
+    <div id="bulkError" class="error-msg hidden"></div>
+    <div id="bulkProgress" class="hidden" style="margin-top:20px;">
+        <div style="background:#eee;border-radius:10px;height:12px;overflow:hidden;">
+            <div id="progressBar" style="height:100%;width:0;background:var(--amber);transition:width .4s;"></div>
+        </div>
+        <div style="margin-top:6px;font-size:.75rem;color:var(--muted);">
+            <span id="progressText">0%</span>
+        </div>
+    </div>
+    <div id="bulkResult" class="hidden"></div>
+  </div>
+
+</div>
+</main>
+
+<footer class="footer">
+  Mailcheck &nbsp;·&nbsp; <a href="/docs">API docs</a> &nbsp;·&nbsp; <a href="/redoc">ReDoc</a>
+</footer>
+
+<script>
+/* ──────────────────────────────────────────────────────────────── */
+let _file = null, _bulkData = null;
+
+/* tab / mode */
+function switchTab(t) {
+  ['single','bulk'].forEach(id => {
+    const cap = id[0].toUpperCase()+id.slice(1);
+    document.getElementById('tab'+cap).classList.toggle('active', id===t);
+    document.getElementById('panel'+cap).classList.toggle('hidden', id!==t);
+  });
+}
+function setBulkMode(m) {
+  document.getElementById('modeText').classList.toggle('active', m==='text');
+  document.getElementById('modeFile').classList.toggle('active', m==='file');
+  document.getElementById('bulkTextWrap').classList.toggle('hidden', m!=='text');
+  document.getElementById('bulkFileWrap').classList.toggle('hidden', m!=='file');
+  document.getElementById('bulkError').classList.add('hidden');
+  document.getElementById('bulkResult').classList.add('hidden');
+}
+document.getElementById('bulkTextarea').addEventListener('input', function() {
+  const n = this.value.split('\n').filter(l=>l.trim()).length;
+  document.getElementById('textCount').textContent = n ? `${n} email${n>1?'s':''}` : '';
+});
+
+/* drag-drop */
+const dz = document.getElementById('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); if(e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]); });
+
+function onFile(file) {
+  if (!file) return;
+  const ext = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+  if (!['.csv','.xlsx','.xls'].includes(ext)) { showErr('bulkError','Unsupported file. Please upload a .csv or .xlsx file.'); return; }
+  _file = file;
+  dz.classList.add('has-file');
+  dz.innerHTML = `
+    <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" onchange="onFile(this.files[0])" onclick="event.stopPropagation()" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;"/>
+    <div class="file-sel-info">
+      <div class="file-ext-badge">${ext.replace('.','').toUpperCase()}</div>
+      <div><div class="file-meta-name">${file.name}</div><div class="file-meta-size">${(file.size/1024).toFixed(1)} KB</div></div>
+      <button class="file-clear-btn" onclick="clearFile(event)">✕</button>
+    </div>`;
+  document.getElementById('bulkFileBtn').disabled = false;
+}
+function clearFile(e) {
+  e.stopPropagation(); _file = null;
+  document.getElementById('bulkFileBtn').disabled = true;
+  dz.classList.remove('has-file');
+  dz.innerHTML = `
+    <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" onchange="onFile(this.files[0])" onclick="event.stopPropagation()" style="position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;"/>
+    <div class="drop-icon-wrap">📂</div>
+    <p class="drop-title">Drop your file here</p>
+    <p class="drop-sub">Accepts <code>.csv</code> and <code>.xlsx</code> &nbsp;·&nbsp; Requires an <code>email</code> column &nbsp;·&nbsp; Max 500 rows</p>`;
+}
+
+/* helpers */
+function sc(s) { return s>=70?'var(--green)':s>=40?'var(--amber)':'var(--red)'; }
+function sEmoji(s) { return {valid:'✓',risky:'⚠',invalid:'✗',unknown:'?'}[s]||'?'; }
+function showErr(id, m) { const e=document.getElementById(id); e.textContent=m; e.classList.remove('hidden'); }
+function hideErr(id) { document.getElementById(id).classList.add('hidden'); }
+function setLoad(id, v) { const b=document.getElementById(id); b.disabled=v; b.classList.toggle('loading',v); }
+
+/* ── render single ── */
+function renderSingle(d) {
+  const checks = [
+    {name:'Format',       val:d.is_valid_format?'Valid':'Invalid',                                           cls:d.is_valid_format?'pass':'fail'},
+    {name:'MX Records',   val:d.mx_found?(d.mx_records[0]||'Found'):'Not found',                             cls:d.mx_found?'pass':'fail'},
+    {name:'SMTP',         val:d.smtp_reachable?`${d.smtp_response_code} OK`:(d.smtp_response_code?`${d.smtp_response_code} Rejected`:'Unreachable'), cls:d.smtp_reachable?'pass':d.smtp_response_code>=550?'fail':'neutral'},
+    {name:'Catch-All',    val:d.catch_all?'Detected':'No',                                                   cls:d.catch_all?'warn':'pass'},
+    {name:'Disposable',   val:d.is_disposable?'Yes ⚠':'No',                                                 cls:d.is_disposable?'fail':'pass'},
+    {name:'Role Address', val:d.is_role_address?'Yes':'No',                                                  cls:d.is_role_address?'warn':'pass'},
+    {name:'Reputation',   val:d.is_reputable_domain?'Trusted':'Unknown',                                     cls:d.is_reputable_domain?'pass':'neutral'},
+  ];
+  const sym = {pass:'✓',fail:'✗',warn:'!',neutral:'–'};
+  const checks_html = checks.map(c=>`
+    <div class="check-cell">
+      <div class="check-bullet ${c.cls}">${sym[c.cls]}</div>
+      <div><div class="check-name">${c.name}</div><div class="check-value">${c.val}</div></div>
+    </div>`).join('');
+  const details = [
+    ['Email', d.email],['Domain', d.domain],['Local Part', d.local_part],
+    ['Sub-Status', d.sub_status.replace(/_/g,' ')],
+    ['MX Records', d.mx_records.join(', ')||'—'],
+    ['SMTP Response', d.smtp_response_message||'—'],
+    ['Checked At', d.checked_at],
+    d.error?['Error', d.error]:null,
+  ].filter(Boolean).map(([k,v])=>`<div class="detail-row"><span class="dk">${k}</span><span class="dv">${v}</span></div>`).join('');
+  const color = sc(d.confidence_score);
+  return `
+    <div class="result-single">
+      <div class="verdict ${d.status}">
+        <div class="verdict-left">
+          <div class="verdict-icon ${d.status}">${sEmoji(d.status)}</div>
+          <div>
+            <div class="verdict-email">${d.email}</div>
+            <div class="verdict-sub">${d.sub_status.replace(/_/g,' ')}</div>
+          </div>
+        </div>
+        <span class="status-chip ${d.status}">${d.status}</span>
+      </div>
+      <div class="score-section">
+        <div class="score-row">
+          <span class="score-num" style="color:${color}">${d.confidence_score}</span>
+          <div style="flex:1">
+            <div class="score-track"><div class="score-fill" id="sFill" style="width:0;background:${color}"></div></div>
+            <div class="score-legend"><span>0 — Low</span><span>Confidence Score</span><span>100 — High</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="checks-grid">${checks_html}</div>
+      <div class="details-section">${details}</div>
+    </div>`;
+}
+
+/* ── render bulk ── */
+function renderBulk(data) {
+  _bulkData = data;
+  const avg = data.average_confidence || 0;
+  const rows = data.results.map(r=>`
+    <tr>
+      <td class="tbl-email"><span class="tbl-dot ${r.status}"></span>${r.email}</td>
+      <td><span class="status-chip ${r.status}" style="font-size:.65rem;padding:4px 10px">${r.status}</span></td>
+      <td class="tbl-score" style="color:${sc(r.confidence_score)}">${r.confidence_score}</td>
+      <td><span class="tbl-tag">${r.sub_status.replace(/_/g,' ')}</span></td>
+      <td class="tbl-mx">${r.mx_records[0]||'—'}</td>
+    </tr>`).join('');
+  return `
+    <div class="result-bulk">
+      <div class="stats-row">
+        <div class="stat-card valid">  <div class="stat-num">${data.valid}</div>  <div class="stat-label">Valid</div></div>
+        <div class="stat-card risky">  <div class="stat-num">${data.risky}</div>  <div class="stat-label">Risky</div></div>
+        <div class="stat-card invalid"><div class="stat-num">${data.invalid}</div><div class="stat-label">Invalid</div></div>
+        <div class="stat-card unknown"><div class="stat-num">${data.unknown}</div><div class="stat-label">Unknown</div></div>
+      </div>
+      <div class="bulk-toolbar">
+        <span class="bulk-info-text">
+          <strong>${data.total}</strong> emails · avg confidence <strong style="color:${sc(avg)}">${avg}</strong>
+        </span>
+        <button class="dl-btn" onclick="downloadCSV()">↓ Download CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table class="result-table">
+          <thead><tr><th>Email</th><th>Status</th><th>Score</th><th>Detail</th><th>MX Host</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+/* ── API ── */
+async function verifySingle() {
+  const email = document.getElementById('singleInput').value.trim();
+  if (!email) return;
+  hideErr('singleError');
+  const box = document.getElementById('singleResult');
+  box.classList.add('hidden');
+  setLoad('singleBtn', true);
+  try {
+    const res = await fetch('/verify', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email})});
+    if (!res.ok) throw new Error((await res.json()).detail||`HTTP ${res.status}`);
+    const d = await res.json();
+    // Poll for result
+    await pollSingleResult(d.job_id);
+  } catch(e) { showErr('singleError', e.message); }
+  finally { setLoad('singleBtn', false); }
+}
+
+async function pollSingleResult(job_id) {
+  const box = document.getElementById('singleResult');
+  const interval = setInterval(async () => {
+    try {
+      const res = await fetch(`/result/${job_id}`);
+      const data = await res.json();
+      if (data.status === "done") {
+        clearInterval(interval);
+        box.innerHTML = renderSingle(data.result);
+        box.classList.remove('hidden');
+        requestAnimationFrame(() => { const f=document.getElementById('sFill'); if(f) f.style.width=data.result.confidence_score+'%'; });
+      }
+    } catch (e) {
+      clearInterval(interval);
+      showErr('singleError', 'Failed to fetch result');
+    }
+  }, 1000);
+}
+
+async function verifyText() {
+  const emails = document.getElementById('bulkTextarea')
+    .value.split('\n').map(l=>l.trim()).filter(Boolean);
+
+  if (!emails.length) return;
+
+  hideErr('bulkError');
+  setLoad('bulkTextBtn', true);
+
+  const progressBox = document.getElementById('bulkProgress');
+  const resultBox = document.getElementById('bulkResult');
+
+  resultBox.classList.add('hidden');
+  progressBox.classList.remove('hidden');
+
+  try {
+    const res = await fetch('/verify/bulk', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({emails})
+    });
+
+    const data = await res.json();
+
+    pollBatchResult(data.batch_id);
+
+  } catch(e) {
+    showErr('bulkError', e.message);
+    progressBox.classList.add('hidden');
+  } finally {
+    setLoad('bulkTextBtn', false);
+  }
+}
+
+async function verifyFile() {
+  if (!_file) return;
+
+  hideErr('bulkError');
+  setLoad('bulkFileBtn', true);
+
+  const fd = new FormData();
+  fd.append('file', _file);
+
+  const progressBox = document.getElementById('bulkProgress');
+  const resultBox = document.getElementById('bulkResult');
+
+  resultBox.classList.add('hidden');
+  progressBox.classList.remove('hidden');
+
+  try {
+    const res = await fetch('/verify/bulk/upload', {
+      method:'POST',
+      body: fd
+    });
+
+    const data = await res.json();
+
+    pollBatchResult(data.batch_id);
+
+  } catch(e) {
+    showErr('bulkError', e.message);
+    progressBox.classList.add('hidden');
+  } finally {
+    setLoad('bulkFileBtn', false);
+  }
+}
+
+async function pollBatchResult(batch_id) {
+  const progressBar = document.getElementById('progressBar');
+  const progressText = document.getElementById('progressText');
+  const resultBox = document.getElementById('bulkResult');
+  const progressBox = document.getElementById('bulkProgress');
+
+  let interval = setInterval(async () => {
+    try {
+      const res = await fetch(`/bulk/result/${batch_id}`);
+      const data = await res.json();
+
+      const progress = data.progress || 0;
+
+      progressBar.style.width = progress + '%';
+      progressText.textContent = `${progress}% (${data.completed}/${data.total})`;
+
+      if (data.status === "completed") {
+        clearInterval(interval);
+
+        progressBar.style.width = "100%";
+        progressText.textContent = "Completed";
+
+        resultBox.innerHTML = renderBulk(data);
+        resultBox.classList.remove('hidden');
+
+        setTimeout(() => {
+          progressBox.classList.add('hidden');
+        }, 800);
+      }
+
+    } catch (e) {
+      clearInterval(interval);
+      showErr('bulkError', 'Failed to fetch progress');
+      progressBox.classList.add('hidden');
+    }
+  }, 1500);
+}
+
+/* ── CSV download ── */
+function downloadCSV() {
+  if (!_bulkData) return;
+  const cols = ['email','status','sub_status','confidence_score','is_valid_format','is_disposable','is_role_address','is_reputable_domain','mx_found','smtp_reachable','catch_all','domain','error','checked_at'];
+  const esc = v => { const s=Array.isArray(v)?v.join(';'):String(v??''); return (s.includes(',')||s.includes('"'))?`"${s.replace(/"/g,'""')}"`:s; };
+  const csv = [cols.join(','), ..._bulkData.results.map(r=>cols.map(c=>esc(r[c])).join(','))].join('\n');
+  const a = Object.assign(document.createElement('a'), {href:URL.createObjectURL(new Blob([csv],{type:'text/csv'})), download:'mailcheck_results.csv'});
+  a.click(); URL.revokeObjectURL(a.href);
+}
+</script>
+</body>
+</html>
