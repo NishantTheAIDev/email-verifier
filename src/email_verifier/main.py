@@ -15,37 +15,37 @@ Run
     uvicorn main:app --reload --port 8000
 """
 
-import asyncio
-import dataclasses
 import csv
+import dataclasses
 import io
-import uuid
+import json
 import logging
+import uuid
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, UploadFile, File
-from fastapi.responses import HTMLResponse
-from fastapi.middleware.cors import CORSMiddleware
-
-from .models import (
-    SingleVerifyRequest, BulkVerifyRequest,
-    VerifyResponse, BulkVerifyResponse, HealthResponse,
-)
-from .verifier import EmailVerifier, VerificationResult
-from .tasks import verify_email_task
-from .cache import get_cached, set_cache
-from celery.result import AsyncResult
-from .worker import celery_app
 import redis.asyncio as redis
-import json
+from celery.result import AsyncResult
+from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
+
+from .cache import get_cached, set_cache
+from .models import (
+    SingleVerifyRequest,
+    BulkVerifyRequest,
+    VerifyResponse,
+    HealthResponse,
+)
+from .tasks import verify_email_task
+from .verifier import EmailVerifier, VerificationResult
+from .worker import celery_app
 # ---------------------------------------------------------------------------
 # Logging setup
 # ---------------------------------------------------------------------------
 
 logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
 
@@ -86,6 +86,7 @@ def result_to_response(r: VerificationResult) -> VerifyResponse:
 # Routes
 # ---------------------------------------------------------------------------
 
+
 @app.get("/health", response_model=HealthResponse, tags=["Meta"])
 async def health():
     return HealthResponse(status="ok", version=VERSION)
@@ -103,8 +104,6 @@ async def verify_single(body: SingleVerifyRequest):
     logger.info("Queued task for email: %s, job_id: %s", body.email, task.id)
     return {"job_id": task.id}
 
-
-from .tasks import verify_email_task
 
 @app.post("/verify/bulk", tags=["Verification"])
 async def verify_bulk(body: BulkVerifyRequest):
@@ -125,11 +124,7 @@ async def verify_bulk(body: BulkVerifyRequest):
     await r.set(batch_id, json.dumps(job_ids), ex=3600)
     logger.info("Created batch_id: %s with %d jobs", batch_id, len(job_ids))
 
-    return {
-        "status": "queued",
-        "batch_id": batch_id,
-        "total": len(job_ids)
-    }
+    return {"status": "queued", "batch_id": batch_id, "total": len(job_ids)}
 
 
 @app.post("/verify/bulk/upload", tags=["Verification"])
@@ -169,7 +164,10 @@ async def verify_bulk_upload(file: UploadFile = File(...)):
     elif filename.endswith((".xlsx", ".xls")):
         try:
             import openpyxl
-            wb = openpyxl.load_workbook(io.BytesIO(contents), read_only=True, data_only=True)
+
+            wb = openpyxl.load_workbook(
+                io.BytesIO(contents), read_only=True, data_only=True
+            )
             ws = wb.active
             rows = list(ws.iter_rows(values_only=True))
 
@@ -231,13 +229,16 @@ async def verify_bulk_upload(file: UploadFile = File(...)):
 
     # store mapping
     await r.set(batch_id, json.dumps(job_ids), ex=3600)
-    logger.info("Bulk upload completed: file %s, extracted %d emails, unique %d, batch_id %s", filename, len(emails), len(unique), batch_id)
+    logger.info(
+        "Bulk upload completed: file %s, extracted %d emails, unique %d, batch_id %s",
+        filename,
+        len(emails),
+        len(unique),
+        batch_id,
+    )
 
-    return {
-        "status": "queued",
-        "batch_id": batch_id,
-        "total": len(job_ids)
-    }
+    return {"status": "queued", "batch_id": batch_id, "total": len(job_ids)}
+
 
 @app.get("/result/{job_id}")
 def get_result(job_id: str):
@@ -252,6 +253,7 @@ def get_result(job_id: str):
 
     logger.info("Result not ready for job_id: %s", job_id)
     return {"status": "processing"}
+
 
 @app.get("/bulk/result/{batch_id}")
 async def get_bulk_result(batch_id: str):
@@ -278,13 +280,15 @@ async def get_bulk_result(batch_id: str):
     progress = int((completed / total) * 100)
 
     if completed < total:
-        logger.info("Bulk result processing: batch_id %s, progress %d%%", batch_id, progress)
+        logger.info(
+            "Bulk result processing: batch_id %s, progress %d%%", batch_id, progress
+        )
         return {
             "status": "processing",
             "progress": progress,
             "completed": completed,
             "total": total,
-            "results": results
+            "results": results,
         }
 
     # aggregate stats
@@ -294,7 +298,14 @@ async def get_bulk_result(batch_id: str):
         counts[r_["status"]] += 1
 
     avg = round(sum(r_["confidence_score"] for r_ in results) / total, 1)
-    logger.info("Bulk result completed: batch_id %s, valid %d, risky %d, invalid %d, avg_conf %.1f", batch_id, counts["valid"], counts["risky"], counts["invalid"], avg)
+    logger.info(
+        "Bulk result completed: batch_id %s, valid %d, risky %d, invalid %d, avg_conf %.1f",
+        batch_id,
+        counts["valid"],
+        counts["risky"],
+        counts["invalid"],
+        avg,
+    )
 
     return {
         "status": "completed",
@@ -306,11 +317,14 @@ async def get_bulk_result(batch_id: str):
         "invalid": counts["invalid"],
         "unknown": counts["unknown"],
         "average_confidence": avg,
-        "results": results
+        "results": results,
     }
+
+
 # ---------------------------------------------------------------------------
 # Column-name helpers (case-insensitive, strip whitespace)
 # ---------------------------------------------------------------------------
+
 
 def _find_email_column(fieldnames: list[str]) -> str | None:
     for f in fieldnames:
@@ -330,21 +344,22 @@ def _find_email_column_index(headers: list[str]) -> int | None:
 # Serve the UI
 # ---------------------------------------------------------------------------
 
+
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 async def ui():
     html_path = Path(__file__).parent / "static" / "index.html"
     if html_path.exists():
         return HTMLResponse(html_path.read_text())
-    return HTMLResponse("<h1>Email Verifier API</h1><p>Visit <a href='/docs'>/docs</a></p>")
+    return HTMLResponse(
+        "<h1>Email Verifier API</h1><p>Visit <a href='/docs'>/docs</a></p>"
+    )
+
 
 def main():
     import uvicorn
-    uvicorn.run(
-        "email_verifier.main:app",
-        host="0.0.0.0",
-        port=8000,
-        reload=True
-    )
+
+    uvicorn.run("email_verifier.main:app", host="0.0.0.0", port=8000, reload=True)
+
 
 if __name__ == "__main__":
     main()

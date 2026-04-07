@@ -14,8 +14,6 @@ from typing import Optional
 
 import dns.resolver
 from .rate_limiter import allow
-import random
-import time
 import logging
 
 logger = logging.getLogger(__name__)
@@ -25,44 +23,142 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 DISPOSABLE_DOMAINS: set[str] = {
-    "mailinator.com", "guerrillamail.com", "guerrillamail.net",
-    "guerrillamail.org", "guerrillamail.biz", "guerrillamail.de",
-    "guerrillamail.info", "sharklasers.com", "guerrillamailblock.com",
-    "grr.la", "spam4.me", "yopmail.com", "yopmail.fr", "cool.fr.nf",
-    "jetable.fr.nf", "nospam.ze.tc", "nomail.xl.cx", "mega.zik.dj",
-    "speed.1s.fr", "courriel.fr.nf", "moncourrier.fr.nf",
-    "monemail.fr.nf", "monmail.fr.nf", "trashmail.com", "trashmail.at",
-    "trashmail.io", "trashmail.me", "trashmail.net", "trashmail.org",
-    "trashmail.xyz", "dispostable.com", "maildrop.cc", "throwam.com",
-    "throwaway.email", "spamgourmet.com", "spamgourmet.net",
-    "spamgourmet.org", "tempr.email", "temp-mail.org", "fakeinbox.com",
-    "mailnull.com", "spamspot.com", "tempemail.net", "spamfree24.org",
-    "noblepioneer.com", "10minutemail.com", "10minutemail.net",
-    "10minutemail.org", "10minutemail.de", "10minutemail.ru",
-    "mintemail.com", "discard.email", "discardmail.com",
-    "discardmail.de", "spamgob.com", "mailexpire.com",
-    "mytrashmail.com", "emailondeck.com", "getnada.com", "mohmal.com",
-    "mailnesia.com", "spamfree24.de", "spamfree24.eu",
-    "spamfree24.info", "spamfree24.net",
+    "mailinator.com",
+    "guerrillamail.com",
+    "guerrillamail.net",
+    "guerrillamail.org",
+    "guerrillamail.biz",
+    "guerrillamail.de",
+    "guerrillamail.info",
+    "sharklasers.com",
+    "guerrillamailblock.com",
+    "grr.la",
+    "spam4.me",
+    "yopmail.com",
+    "yopmail.fr",
+    "cool.fr.nf",
+    "jetable.fr.nf",
+    "nospam.ze.tc",
+    "nomail.xl.cx",
+    "mega.zik.dj",
+    "speed.1s.fr",
+    "courriel.fr.nf",
+    "moncourrier.fr.nf",
+    "monemail.fr.nf",
+    "monmail.fr.nf",
+    "trashmail.com",
+    "trashmail.at",
+    "trashmail.io",
+    "trashmail.me",
+    "trashmail.net",
+    "trashmail.org",
+    "trashmail.xyz",
+    "dispostable.com",
+    "maildrop.cc",
+    "throwam.com",
+    "throwaway.email",
+    "spamgourmet.com",
+    "spamgourmet.net",
+    "spamgourmet.org",
+    "tempr.email",
+    "temp-mail.org",
+    "fakeinbox.com",
+    "mailnull.com",
+    "spamspot.com",
+    "tempemail.net",
+    "spamfree24.org",
+    "noblepioneer.com",
+    "10minutemail.com",
+    "10minutemail.net",
+    "10minutemail.org",
+    "10minutemail.de",
+    "10minutemail.ru",
+    "mintemail.com",
+    "discard.email",
+    "discardmail.com",
+    "discardmail.de",
+    "spamgob.com",
+    "mailexpire.com",
+    "mytrashmail.com",
+    "emailondeck.com",
+    "getnada.com",
+    "mohmal.com",
+    "mailnesia.com",
+    "spamfree24.de",
+    "spamfree24.eu",
+    "spamfree24.info",
+    "spamfree24.net",
 }
 
 REPUTABLE_DOMAINS: set[str] = {
-    "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.uk",
-    "yahoo.fr", "yahoo.de", "yahoo.es", "yahoo.it", "hotmail.com",
-    "hotmail.co.uk", "hotmail.fr", "hotmail.de", "outlook.com",
-    "outlook.fr", "live.com", "msn.com", "icloud.com", "me.com",
-    "mac.com", "apple.com", "protonmail.com", "protonmail.ch",
-    "pm.me", "zoho.com", "aol.com", "mail.com", "gmx.com", "gmx.net",
-    "fastmail.com", "fastmail.fm", "tutanota.com",
+    "gmail.com",
+    "googlemail.com",
+    "yahoo.com",
+    "yahoo.co.uk",
+    "yahoo.fr",
+    "yahoo.de",
+    "yahoo.es",
+    "yahoo.it",
+    "hotmail.com",
+    "hotmail.co.uk",
+    "hotmail.fr",
+    "hotmail.de",
+    "outlook.com",
+    "outlook.fr",
+    "live.com",
+    "msn.com",
+    "icloud.com",
+    "me.com",
+    "mac.com",
+    "apple.com",
+    "protonmail.com",
+    "protonmail.ch",
+    "pm.me",
+    "zoho.com",
+    "aol.com",
+    "mail.com",
+    "gmx.com",
+    "gmx.net",
+    "fastmail.com",
+    "fastmail.fm",
+    "tutanota.com",
 }
 
 ROLE_PREFIXES: set[str] = {
-    "admin", "administrator", "contact", "hello", "hi", "hola",
-    "info", "mail", "mailer", "noreply", "no-reply", "postmaster",
-    "root", "sales", "support", "webmaster", "help", "team",
-    "billing", "marketing", "press", "hr", "jobs", "abuse",
-    "privacy", "legal", "security", "feedback", "newsletter",
-    "notifications", "alerts", "service", "services", "office",
+    "admin",
+    "administrator",
+    "contact",
+    "hello",
+    "hi",
+    "hola",
+    "info",
+    "mail",
+    "mailer",
+    "noreply",
+    "no-reply",
+    "postmaster",
+    "root",
+    "sales",
+    "support",
+    "webmaster",
+    "help",
+    "team",
+    "billing",
+    "marketing",
+    "press",
+    "hr",
+    "jobs",
+    "abuse",
+    "privacy",
+    "legal",
+    "security",
+    "feedback",
+    "newsletter",
+    "notifications",
+    "alerts",
+    "service",
+    "services",
+    "office",
 }
 
 EMAIL_RE = re.compile(
@@ -75,6 +171,7 @@ EMAIL_RE = re.compile(
 # ---------------------------------------------------------------------------
 # Result model (plain dataclass — Pydantic models live in models.py)
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class VerificationResult:
@@ -95,12 +192,15 @@ class VerificationResult:
     domain: str = ""
     local_part: str = ""
     error: str = ""
-    checked_at: str = field(default_factory=lambda: datetime.datetime.utcnow().isoformat() + "Z")
+    checked_at: str = field(
+        default_factory=lambda: datetime.datetime.utcnow().isoformat() + "Z"
+    )
 
 
 # ---------------------------------------------------------------------------
 # Verifier
 # ---------------------------------------------------------------------------
+
 
 class EmailVerifier:
     def __init__(
@@ -138,7 +238,12 @@ class EmailVerifier:
         self._check_role(result)
         self._check_reputation(result)
         self._compute_score_and_status(result)
-        logger.info("Verification completed for %s: status %s, score %.1f", email, result.status, result.confidence_score)
+        logger.info(
+            "Verification completed for %s: status %s, score %.1f",
+            email,
+            result.status,
+            result.confidence_score,
+        )
         return result
 
     def _check_syntax(self, email: str, result: VerificationResult) -> bool:
@@ -186,7 +291,9 @@ class EmailVerifier:
                     return False, code, msg.decode(errors="replace")
                 code, msg = smtp.rcpt(email)
                 smtp.rset()
-                msg_str = msg.decode(errors="replace") if isinstance(msg, bytes) else str(msg)
+                msg_str = (
+                    msg.decode(errors="replace") if isinstance(msg, bytes) else str(msg)
+                )
                 return code == 250, code, msg_str
         except smtplib.SMTPConnectError as e:
             return False, 0, f"connect_error: {e}"
@@ -215,12 +322,13 @@ class EmailVerifier:
             logger.debug("Probing SMTP for %s on MX %s", result.email, mx)
 
             for attempt in range(self.retry_smtp + 1):
-
                 # Random delay (avoid detection)
                 time.sleep(random.uniform(0.5, 1.5))
 
                 ok, code, msg = self._smtp_probe(mx, result.email)
-                logger.debug("SMTP response for %s: code %d, msg %s", result.email, code, msg)
+                logger.debug(
+                    "SMTP response for %s: code %d, msg %s", result.email, code, msg
+                )
 
                 result.smtp_response_code = code
                 result.smtp_response_message = msg[:120] if msg else ""
@@ -234,7 +342,9 @@ class EmailVerifier:
                 # Hard failure (mailbox doesn't exist)
                 if 550 <= code < 560:
                     result.smtp_reachable = False
-                    logger.debug("SMTP hard failure for %s: code %d", result.email, code)
+                    logger.debug(
+                        "SMTP hard failure for %s: code %d", result.email, code
+                    )
                     return
 
                 # Soft failure → retry with backoff
@@ -249,7 +359,9 @@ class EmailVerifier:
         )
 
     def _detect_catch_all(self, result: VerificationResult) -> None:
-        random_local = "".join(random.choices(string.ascii_lowercase + string.digits, k=20))
+        random_local = "".join(
+            random.choices(string.ascii_lowercase + string.digits, k=20)
+        )
         fake_email = f"{random_local}@{result.domain}"
         for mx in result.mx_records[:1]:
             ok, _, _ = self._smtp_probe(mx, fake_email)
@@ -267,17 +379,26 @@ class EmailVerifier:
     def _compute_score_and_status(self, result: VerificationResult) -> None:
         score = 0.0
 
-        if result.is_valid_format:   score += 15
-        if result.mx_found:          score += 25
-        if result.smtp_reachable:    score += 35
-        if result.is_reputable_domain: score += 10
-        if result.is_disposable:     score -= 30
-        if result.is_role_address:   score -= 8
-        if result.catch_all:         score -= 15
+        if result.is_valid_format:
+            score += 15
+        if result.mx_found:
+            score += 25
+        if result.smtp_reachable:
+            score += 35
+        if result.is_reputable_domain:
+            score += 10
+        if result.is_disposable:
+            score -= 30
+        if result.is_role_address:
+            score -= 8
+        if result.catch_all:
+            score -= 15
 
         code = result.smtp_response_code or 0
-        if code in range(550, 560):  score -= 40
-        if not result.mx_found:      score -= 20
+        if code in range(550, 560):
+            score -= 40
+        if not result.mx_found:
+            score -= 20
 
         result.confidence_score = round(max(0.0, min(100.0, score)), 1)
 
@@ -290,7 +411,9 @@ class EmailVerifier:
             result.sub_status = "disposable"
         elif result.smtp_reachable and not result.catch_all:
             result.status = "valid"
-            result.sub_status = "role_address" if result.is_role_address else "inbox_verified"
+            result.sub_status = (
+                "role_address" if result.is_role_address else "inbox_verified"
+            )
         elif result.smtp_reachable and result.catch_all:
             result.status, result.sub_status = "risky", "catch_all"
         elif code in range(550, 560):
